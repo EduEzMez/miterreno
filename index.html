@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3b2a">
+<meta name="description" content="Seguimiento de cuotas de tu terreno y dónde conviene comprar dólares.">
+<title>Mi Terreno</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="auth" class="auth" hidden>
+  <div class="auth-card">
+    <svg class="auth-art" viewBox="0 0 240 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d9a8"/><stop offset="1" stop-color="#f3ece0"/></linearGradient>
+      </defs>
+      <rect width="240" height="120" rx="18" fill="url(#sky)"/>
+      <circle cx="186" cy="38" r="16" fill="#e9a35b" opacity=".85"/>
+      <path d="M0 82 Q60 62 120 78 T240 72 V120 H0Z" fill="#7c9a5e"/>
+      <path d="M0 96 Q80 80 150 94 T240 90 V120 H0Z" fill="#3f6b45"/>
+      <g stroke="#f3ece0" stroke-width="1.4" opacity=".7"><path d="M40 120 L70 92"/><path d="M110 120 L118 90"/><path d="M180 120 L165 92"/></g>
+      <g transform="translate(108 52)"><rect x="0" y="12" width="26" height="20" fill="#c8743a"/><path d="M-4 13 L13 0 L30 13Z" fill="#8a4a24"/><rect x="10" y="20" width="7" height="12" fill="#5a3017"/></g>
+    </svg>
+    <h1 class="auth-title">Mi Terreno</h1>
+    <p class="muted" id="authSub">Tus cuotas, tu lote y el dólar más barato del mes.</p>
+    <form id="authForm" class="form" autocomplete="on">
+      <label>Usuario<input id="authUser" name="username" autocomplete="username" required minlength="3"></label>
+      <label>Contraseña<input id="authPass" name="password" type="password" autocomplete="current-password" required minlength="4"></label>
+      <label id="authPass2Wrap" hidden>Repetir contraseña<input id="authPass2" type="password" autocomplete="new-password" minlength="4"></label>
+      <label class="check"><input type="checkbox" id="authKeep" checked> Mantener la sesión iniciada</label>
+      <p class="err" id="authErr" role="alert"></p>
+      <button class="btn primary block" id="authBtn" type="submit">Ingresar</button>
+    </form>
+    <button class="link" id="authRestore" type="button">Restaurar desde un backup</button>
+    <p class="fine">Los datos quedan guardados sólo en este dispositivo. Hacé backups seguido.</p>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <div class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"><span>Mi Terreno</span></div>
+    <div class="top-right"><div class="lot-switch" id="lotSwitch"></div>
+      <button class="fab" id="fab" aria-label="Agregar terreno nuevo" title="Agregar terreno nuevo">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      </button></div>
+  </header>
+
+  <main id="views">
+    <!-- INICIO -->
+    <section class="view" id="v-inicio" data-view="inicio"></section>
+    <!-- CUOTAS -->
+    <section class="view" id="v-cuotas" data-view="cuotas" hidden></section>
+    <!-- DÓLAR -->
+    <section class="view" id="v-dolar" data-view="dolar" hidden></section>
+    <!-- TERRENOS -->
+    <section class="view" id="v-terrenos" data-view="terrenos" hidden></section>
+    <!-- AJUSTES / BACKUP -->
+    <section class="view" id="v-ajustes" data-view="ajustes" hidden></section>
+  </main>
+
+
+  <nav class="tabbar" aria-label="Secciones">
+    <button data-go="inicio" class="on"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+    <button data-go="cuotas"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M4 10h16"/></svg>Cuotas</button>
+    <button data-go="dolar"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 6.5C16 5 14.3 4.5 12 4.5c-3 0-5 1.4-5 3.6 0 5 10 2.6 10 7.8 0 2.2-2 3.6-5 3.6-2.5 0-4.3-.7-5.3-2.3"/></svg>Dólar</button>
+    <button data-go="terrenos"><svg viewBox="0 0 24 24"><path d="M3 20 9 8l4 6 3-4 5 10z"/></svg>Terrenos</button>
+    <button data-go="ajustes"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>Backup</button>
+  </nav>
+</div>
+
+<!-- Hoja modal reutilizable -->
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-grip"></div>
+    <header class="sheet-head"><h2 id="sheetTitle"></h2><button class="icon-btn" data-close aria-label="Cerrar">✕</button></header>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+
+<!-- Orden de carga: config → utilidades → datos → dominio → UI -->
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/quotes.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

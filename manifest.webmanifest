@@ -1,0 +1,13 @@
+{
+  "name": "Mi Terreno",
+  "short_name": "Mi Terreno",
+  "description": "Seguimiento de cuotas del terreno y dólar más barato",
+  "start_url": "./index.html#inicio",
+  "display": "standalone",
+  "background_color": "#f4efe5",
+  "theme_color": "#1f3b2a",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
