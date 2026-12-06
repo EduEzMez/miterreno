@@ -1,0 +1,7 @@
+# Cloudflare Pages: que el service worker y la versión nunca queden cacheados
+/sw.js
+  Cache-Control: no-cache
+/js/version.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Content-Type: application/manifest+json

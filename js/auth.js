@@ -47,6 +47,7 @@
     isLogged() {
       try { return sessionStorage.getItem(SESSION) === '1' || localStorage.getItem(SESSION) === '1'; } catch (e) { return false; }
     },
+    isTabSession() { try { return sessionStorage.getItem(SESSION) === '1'; } catch (e) { return false; } },
     logout() { try { sessionStorage.removeItem(SESSION); localStorage.removeItem(SESSION); } catch (e) {} },
     async changePassword(oldPass, newPass) {
       const u = Repo.getUser();

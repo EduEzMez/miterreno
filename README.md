@@ -11,6 +11,21 @@ App web mobile-first para seguir las cuotas de un terreno en dólares y ver dón
 - **Botón +**: terreno nuevo / simulador → entrega + cuotas = total, meses, duración, años que abarca y cuánto se paga por año.
 - **Backup**: descargar `.json`, compartir (WhatsApp/Drive en el celular), copiar como texto; restaurar desde archivo o texto pegado.
 
+## Versión
+Se ve al pie de cada pantalla (tocála para ver las novedades). Se cambia en `js/version.js`; ver `CHANGELOG.md`.
+
+## Huella digital
+Backup → Ingreso con huella → Activar. Desde ahí, cada vez que abrís la app te pide la huella (o rostro / Windows Hello); la contraseña queda de respaldo.
+- Necesita la app publicada en **https** (Cloudflare Pages) o localhost.
+- La huella la verifica el sistema operativo; la app sólo guarda el id de la credencial.
+- Es por dispositivo: si restaurás un backup en otro celular, ingresá con contraseña y volvé a activarla.
+
+## Instalar como app
+- **Android (Chrome):** aparece "Instalá Mi Terreno" en Inicio, o menú ⋮ → Instalar app.
+- **iPhone (Safari):** Compartir → Agregar a inicio.
+- **PC (Chrome/Edge):** ícono de instalar en la barra de direcciones → queda en el escritorio y el menú Inicio.
+Funciona sin conexión (las cotizaciones necesitan internet).
+
 ## Publicar en Cloudflare Pages (recomendado)
 1. Subí esta carpeta a un repo de GitHub.
 2. Cloudflare → Pages → Connect to Git → sin build command, output `/`.
@@ -22,6 +37,11 @@ También funciona abriendo `index.html` directo o con cualquier hosting estátic
 ## Estructura
 ```
 index.html               vistas y orden de carga
+sw.js                    service worker (caché por versión, offline)
+_headers                 sin caché para sw.js y version.js en Cloudflare
+js/version.js            número de versión y novedades
+js/biometric.js          ingreso con huella (WebAuthn)
+js/pwa.js                instalación y actualizaciones
 css/styles.css           diseño (claro/oscuro)
 js/config.js             entidades, fuentes, datos iniciales, backend
 js/utils.js              formatos y fechas locales

@@ -1,13 +1,24 @@
 {
+  "id": "./",
   "name": "Mi Terreno",
   "short_name": "Mi Terreno",
   "description": "Seguimiento de cuotas del terreno y dólar más barato",
   "start_url": "./index.html#inicio",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f4efe5",
   "theme_color": "#1f3b2a",
   "lang": "es-AR",
+  "categories": ["finance"],
   "icons": [
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Registrar pago", "url": "./index.html#cuotas", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Dólar más barato", "url": "./index.html#dolar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -2,10 +2,11 @@
    UI de Mi Terreno (vanilla JS, sin dependencias)
    ========================================================= */
 (function () {
-  const { config: C, U, Repo, Auth, Calc, Quotes } = App;
+  const { config: C, U, Repo, Auth, Calc, Quotes, Bio, PWA } = App;
+  const VER = 'v' + (self.APP_VERSION || '0.0.0');
   const { esc, $, $$ } = U;
 
-  const state = { view: 'inicio', cuotasFiltro: 'pendientes', dolarFiltro: 'todos', q: null, qLoading: false };
+  const state = { view: 'inicio', cuotasFiltro: 'pendientes', dolarFiltro: 'todos', q: null, qLoading: false, bioOk: false, update: false };
 
   /* ---------------- Toast / hoja modal ---------------- */
   let toastT;
@@ -42,7 +43,18 @@
     $('#authSub').textContent = reg ? 'Primera vez: creá un usuario y contraseña para este dispositivo.' : 'Hola de nuevo. Ingresá para ver tu lote.';
     $('#authPass').autocomplete = reg ? 'new-password' : 'current-password';
     $('#authErr').textContent = '';
+    const showBio = !reg && Bio.enabled() && state.bioOk;
+    $('#bioBtn').hidden = !showBio; $('#bioOr').hidden = !showBio;
+    if (!reg && Repo.getUser()) $('#authUser').value = Repo.getUser().name;
   }
+  async function bioLogin() {
+    const err = $('#authErr'); err.textContent = '';
+    try {
+      if (await Bio.verify()) { Auth.startSession(false); startApp(); }
+      else err.textContent = 'No se pudo verificar la huella. Usá la contraseña.';
+    } catch (e) { err.textContent = Bio.errorText(e); }
+  }
+  $('#bioBtn').addEventListener('click', bioLogin);
   $('#authForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const u = $('#authUser').value.trim(), p = $('#authPass').value, keep = $('#authKeep').checked;
@@ -52,7 +64,7 @@
       await Auth.register(u, p);
       await Repo.ensureSeed();
     } else if (!(await Auth.login(u, p))) { err.textContent = 'Usuario o contraseña incorrectos.'; return; }
-    Auth.startSession(keep);
+    Auth.startSession(keep && !Bio.enabled());
     $('#authPass').value = ''; $('#authPass2').value = '';
     startApp();
   });
@@ -171,7 +183,12 @@
         </div></div>`
       : `<div class="card"><span class="kicker">Dólar más barato ahora</span><div class="loading" style="margin-top:10px"></div></div>`;
 
+    const showInstall = !PWA.installed && (PWA.canPrompt || PWA.isIOS) && !st.hideInstall;
     el.innerHTML = `
+      ${state.update ? `<button class="note row-btn" data-act="update"><b>Hay una versión nueva disponible.</b> Tocá para actualizar.</button>` : ''}
+      ${showInstall ? `<div class="card install"><img src="icons/icon-192.png" alt="">
+        <div><h3>Instalá Mi Terreno</h3><p class="fine" style="margin:2px 0 0">Queda con su ícono en el inicio y se abre como una app.</p></div>
+        <div class="btn-row"><button class="btn primary" data-act="install">Instalar</button><button class="btn" data-act="hideInstall">Ahora no</button></div></div>` : ''}
       ${needBackup ? `<button class="note row-btn" data-go2="ajustes">Tenés cambios sin respaldar. <b>Tocá para hacer un backup.</b></button>` : ''}
       <div class="card hero">
         <div class="hero-top">
@@ -370,6 +387,17 @@
         <div class="btn-row"><button class="btn" data-act="import">Elegir archivo .json</button><button class="btn" data-act="paste">Pegar texto</button></div>
       </div>
       <div class="card">
+        <div class="switch-row"><div><h3>Ingreso con huella</h3>
+          <p class="fine" style="margin:4px 0 0">${state.bioOk ? (Bio.enabled() ? 'Activado: se pide la huella cada vez que abrís la app.' : 'Usá la huella (o el rostro) del teléfono en lugar de la contraseña.') : Bio.supported() ? 'Este dispositivo no tiene un lector de huella disponible.' : 'Se activa con la app publicada en https (Cloudflare Pages).'}</p></div>
+          ${state.bioOk ? `<button class="btn ${Bio.enabled() ? 'danger' : 'primary'}" data-act="${Bio.enabled() ? 'bioOff' : 'bioOn'}">${Bio.enabled() ? 'Desactivar' : 'Activar'}</button>` : ''}</div>
+        <p class="fine">La huella la verifica el teléfono: la app nunca la ve ni la guarda. La contraseña sigue sirviendo como respaldo.</p>
+      </div>
+      <div class="card install">
+        <img src="icons/icon-192.png" alt="">
+        <div><h3>Instalar la app</h3><p class="fine" style="margin:2px 0 0">${PWA.installed ? 'Ya la estás usando instalada. ✓' : 'Ícono en el inicio del celular o en el escritorio de la PC, pantalla completa y funciona sin conexión.'}</p></div>
+        ${PWA.installed ? '' : PWA.canPrompt ? '<div class="btn-row"><button class="btn primary" data-act="install">Instalar Mi Terreno</button></div>' : `<p class="note" style="grid-column:1/-1">${esc(PWA.manualSteps())}</p>`}
+      </div>
+      <div class="card">
         <h3>Tus entidades habituales</h3>
         <p class="muted" style="margin:6px 0 10px">Se marcan con ★ y se comparan primero.</p>
         <div class="form">${opts.map(([k, m]) => `<label class="check"><input type="checkbox" data-fav="${esc(k)}" ${st.favoritos.includes(k) ? 'checked' : ''}> ${esc(m.nombre)}</label>`).join('')}</div>
@@ -380,7 +408,7 @@
         <div class="btn-row"><button class="btn" data-act="pass">Cambiar contraseña</button><button class="btn" data-act="logout">Cerrar sesión</button></div>
         <button class="link" data-act="wipe" style="color:var(--bad)">Borrar todos los datos de este dispositivo</button>
       </div>
-      <p class="fine">Mi Terreno v${C.version} · datos: ${esc(Repo.adapter.name === 'local' ? 'este dispositivo (localStorage)' : 'Supabase')}</p>`;
+      <p class="fine">Datos guardados en: ${esc(Repo.adapter.name === 'local' ? 'este dispositivo (localStorage)' : 'Supabase')}</p>`;
   }
   $('#v-ajustes').addEventListener('change', async (e) => {
     const c = e.target.closest('[data-fav]'); if (!c) return;
@@ -631,6 +659,19 @@
         if (await confirmSheet('Borrar terreno', `Se borra "${x.nombre}" con todos sus pagos. Te conviene hacer un backup antes.`, 'Borrar terreno')) { await Repo.deleteTerreno(x.id); render(); toast('Terreno borrado'); }
         break;
       }
+      case 'install':
+        if (PWA.canPrompt) { if (await PWA.install()) toast('¡Instalada! Buscá el ícono de Mi Terreno'); }
+        else openSheet('Instalar la app', `<p>${esc(PWA.manualSteps())}</p>`);
+        break;
+      case 'hideInstall': await Repo.setSetting('hideInstall', true); render(); break;
+      case 'update': PWA.update(); break;
+      case 'bioOn':
+        try { await Bio.enable(); toast('Huella activada'); render(); }
+        catch (e) { toast(Bio.errorText(e)); }
+        break;
+      case 'bioOff':
+        if (await confirmSheet('Desactivar huella', 'Vas a ingresar sólo con usuario y contraseña.', 'Desactivar')) { await Bio.disable(); render(); toast('Huella desactivada'); }
+        break;
       case 'export': doExport(); break;
       case 'share': doShare(); break;
       case 'copy': doCopy(); break;
@@ -645,6 +686,18 @@
         break;
     }
   });
+
+  /* ---------------- Versión y novedades ---------------- */
+  function paintVersion() { $$('[data-ver]').forEach((b) => { b.textContent = `Mi Terreno ${VER}`; b.title = 'Ver novedades'; }); }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-ver]')) return;
+    const log = self.APP_CHANGELOG || [];
+    openSheet(`Versión ${VER}`, log.map((r) => `<h3 style="margin:10px 0 4px">v${esc(r.v)} <span class="fine">· ${esc(U.fmtDate(U.parse(r.fecha)))}</span></h3>
+      <ul class="cl">${r.cambios.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`).join('') || '<p>Sin novedades.</p>');
+  });
+  document.addEventListener('pwa-change', () => { if (!$('#app').hidden) render(); });
+  document.addEventListener('pwa-installed', () => toast('App instalada'));
+  document.addEventListener('pwa-update', () => { state.update = true; if (!$('#app').hidden) render(); toast('Hay una versión nueva: tocá el aviso en Inicio'); });
 
   /* ---------------- Cotizaciones ---------------- */
   async function loadQuotes(force) {
@@ -667,6 +720,14 @@
 
   (async function boot() {
     await Repo.init();
-    if (Auth.hasUser() && Auth.isLogged()) startApp(); else showAuth();
+    state.bioOk = await Bio.available();
+    paintVersion();
+    // Con huella activada se pide la huella cada vez que se abre la app
+    const logged = Auth.hasUser() && (Bio.enabled() ? Auth.isTabSession() : Auth.isLogged());
+    if (logged) startApp();
+    else {
+      showAuth();
+      if (Auth.hasUser() && Bio.enabled() && state.bioOk) setTimeout(bioLogin, 250); // en iPhone puede requerir tocar el botón
+    }
   })();
 })();
