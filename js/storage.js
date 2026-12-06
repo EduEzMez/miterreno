@@ -58,18 +58,18 @@
       for (const t of db.terrenos) {
         const { pagos, ...rest } = t;
         await sb.from('terrenos').upsert(toRow(rest));
-        if (pagos?.length) await sb.from('pagos').upsert(pagos.map((p) => ({ ...p, terreno_id: t.id })));
+        if (pagos?.length) await sb.from('pagos').upsert(pagos.map((p) => ({ id: p.id, terreno_id: t.id, nro: p.nro, fecha: p.fecha, monto_usd: p.montoUSD, recargo_usd: p.recargoUSD || 0, tc: p.tc, entidad: p.entidad, recibo: p.recibo, nota: p.nota, historico: !!p.historico })));
       }
       await sb.from('preferencias').upsert({ settings: db.settings, quote_history: db.quoteHistory });
     },
     async clear() {}
   };
   const toRow = (t) => ({ id: t.id, nombre: t.nombre, operacion: t.operacion, desarrollador: t.desarrollador, ubicacion: t.ubicacion,
-    anticipo: t.anticipo, cuota_monto: t.cuotaMonto, cuotas_total: t.cuotasTotal, primer_venc: t.primerVenc, created_at: t.creado });
+    anticipo: t.anticipo, cuota_monto: t.cuotaMonto, cuotas_total: t.cuotasTotal, primer_venc: t.primerVenc, tramos: t.tramos || [], created_at: t.creado });
   const fromRow = (r) => ({ id: r.id, nombre: r.nombre, operacion: r.operacion, desarrollador: r.desarrollador, ubicacion: r.ubicacion,
-    anticipo: Number(r.anticipo), cuotaMonto: Number(r.cuota_monto), cuotasTotal: r.cuotas_total, primerVenc: r.primer_venc,
+    anticipo: Number(r.anticipo), cuotaMonto: Number(r.cuota_monto), cuotasTotal: r.cuotas_total, primerVenc: r.primer_venc, tramos: r.tramos || [],
     creado: r.created_at, pagos: (r.pagos || []).map((p) => ({ id: p.id, nro: p.nro, fecha: p.fecha, montoUSD: Number(p.monto_usd ?? p.montoUSD),
-      tc: p.tc == null ? null : Number(p.tc), entidad: p.entidad, recibo: p.recibo, nota: p.nota, historico: !!p.historico })) });
+      tc: p.tc == null ? null : Number(p.tc), recargoUSD: Number(p.recargo_usd ?? p.recargoUSD ?? 0), entidad: p.entidad, recibo: p.recibo, nota: p.nota, historico: !!p.historico })) });
 
   const adapters = { local: LocalAdapter, supabase: SupabaseAdapter };
 
@@ -108,7 +108,7 @@
     const base = emptyDb();
     db = Object.assign(base, db || {});
     db.settings = Object.assign(base.settings, db.settings || {});
-    db.terrenos = (db.terrenos || []).map((t) => ({ anticipo: 0, pagos: [], ...t }));
+    db.terrenos = (db.terrenos || []).map((t) => ({ anticipo: 0, pagos: [], tramos: [], ...t }));
     db.quoteHistory = db.quoteHistory || [];
     db.version = C.version;
     return db;
@@ -166,6 +166,12 @@
     async addPago(tid, pago) {
       const t = this.terreno(tid);
       t.pagos.push({ id: U.uid(), ...pago });
+      t.pagos.sort((a, b) => a.nro - b.nro || a.fecha.localeCompare(b.fecha));
+      await this.persist();
+    },
+    async addPagos(tid, pagos) {
+      const t = this.terreno(tid);
+      for (const p of pagos) t.pagos.push({ id: U.uid(), ...p });
       t.pagos.sort((a, b) => a.nro - b.nro || a.fecha.localeCompare(b.fecha));
       await this.persist();
     },

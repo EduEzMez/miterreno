@@ -162,8 +162,8 @@
           <div class="due-body">
             <div class="kicker">Próxima cuota</div>
             <h2>Cuota ${s.n} de ${t.cuotasTotal}</h2>
-            <p><span class="badge ${late ? 'bad' : ''}">${when}</span> · <span class="nowrap">${U.usd(t.cuotaMonto - s.pagadoUSD)}</span>
-            ${best ? ` · <span class="nowrap">≈ ${U.ars((t.cuotaMonto - s.pagadoUSD) * best.venta)}</span>` : ''}</p>
+            <p><span class="badge ${late ? 'bad' : ''}">${when}</span> · <span class="nowrap">${U.usd(s.falta)}</span>
+            ${best ? ` · <span class="nowrap">≈ ${U.ars(s.falta * best.venta)}</span>` : ''}</p>
           </div>
         </div>
         <div class="btn-row" style="margin-top:14px">
@@ -175,11 +175,11 @@
     }
 
     const bestHtml = best ? `<div class="card">
-        <div class="card-head"><span class="kicker">Dólar más barato ahora</span><span class="fine" style="margin:0">${q.stale ? 'sin conexión · ' : ''}${U.ago(q.at)}</span></div>
+        <div class="card-head"><span class="kicker">Dólar más barato ahora (${q.modo})</span><span class="fine" style="margin:0">${q.stale ? 'sin conexión · ' : ''}${U.ago(q.at)}</span></div>
         <div class="best">
           <div><div class="name">${esc(best.nombre)}</div><div class="muted" style="font-size:14px">venta por US$ 1</div></div>
           <div class="price">${U.tc(best.venta)}</div>
-          ${q.worstFav && q.worstFav.key !== best.key ? `<div class="sub">Frente a ${esc(q.worstFav.nombre)} (${U.tc(q.worstFav.venta)}) ahorrás <b>${U.ars((q.worstFav.venta - best.venta) * t.cuotaMonto)}</b> en esta cuota.</div>` : ''}
+          ${q.worstFav && q.worstFav.key !== best.key ? `<div class="sub">Frente a ${esc(q.worstFav.nombre)} (${U.tc(q.worstFav.venta)}) ahorrás <b>${U.ars((q.worstFav.venta - best.venta) * (r.proximoMonto || t.cuotaMonto))}</b> en esta cuota.</div>` : ''}
         </div></div>`
       : `<div class="card"><span class="kicker">Dólar más barato ahora</span><div class="loading" style="margin-top:10px"></div></div>`;
 
@@ -189,6 +189,8 @@
       ${showInstall ? `<div class="card install"><img src="icons/icon-192.png" alt="">
         <div><h3>Instalá Mi Terreno</h3><p class="fine" style="margin:2px 0 0">Queda con su ícono en el inicio y se abre como una app.</p></div>
         <div class="btn-row"><button class="btn primary" data-act="install">Instalar</button><button class="btn" data-act="hideInstall">Ahora no</button></div></div>` : ''}
+      ${q?.alerta?.hit ? `<button class="card row-btn alert-hit" data-go2="dolar"><span class="kicker">🔔 Alerta de precio</span>
+        <b>${esc(q.alerta.hit.nombre)} está a ${U.tc(q.alerta.hit.venta)}</b><span>Tu objetivo era ${U.tc(q.alerta.precio)} o menos. Buen momento para comprar.</span></button>` : ''}
       ${needBackup ? `<button class="note row-btn" data-go2="ajustes">Tenés cambios sin respaldar. <b>Tocá para hacer un backup.</b></button>` : ''}
       <div class="card hero">
         <div class="hero-top">
@@ -210,6 +212,7 @@
         <div class="stat"><span>Cuotas restantes</span><b>${r.restantesN}</b></div>
       </div>
       ${best && r.restante ? `<p class="note">Lo que falta, al mejor dólar de hoy, son unos <b class="nowrap">${U.ars(r.restante * best.venta)}</b>. Es una foto de hoy: el valor real depende del dólar de cada mes.</p>` : ''}
+      ${r.recargos ? `<p class="note">Pagaste <b>${U.usd(r.recargos)}</b> en recargos por atraso (aparte del valor del terreno).</p>` : ''}
       ${r.cuotasConTC ? `<div class="card"><span class="kicker">En pesos (cuotas con tipo de cambio cargado)</span>
         <div class="stats" style="margin-top:8px"><div class="stat"><span>Pesos gastados</span><b>${U.ars(r.arsGastado)}</b></div>
         <div class="stat"><span>Dólar promedio</span><b>${U.tc(r.tcPromedio)}</b></div></div></div>` : ''}
@@ -233,7 +236,7 @@
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><span class="kicker">${r.pagadas}/${t.cuotasTotal} pagadas · ${U.usd(t.cuotaMonto)} c/u</span><span class="kicker">${U.fmtMonth(r.inicio)} → ${U.fmtMonth(r.fin)}</span></div>
+        <div class="card-head"><span class="kicker">${r.pagadas}/${t.cuotasTotal} pagadas · ${r.cuotaVariable ? 'cuota variable' : U.usd(t.cuotaMonto) + ' c/u'}</span><span class="kicker">${U.fmtMonth(r.inicio)} → ${U.fmtMonth(r.fin)}</span></div>
         <div class="bar"><i style="width:${(r.pct * 100).toFixed(1)}%"></i></div>
         <ul class="list" style="margin-top:8px">
           ${rows.length ? rows.map((c) => {
@@ -269,9 +272,13 @@
   function renderDolar(t) {
     const el = $('#v-dolar');
     const q = state.q;
-    const cuota = t ? t.cuotaMonto : 160;
+    const cuota = t ? (Calc.resumen(t).proximoMonto || t.cuotaMonto) : 160;
     const head = `<div class="toolbar"><h2 style="font-size:26px">¿Dónde compro?</h2>
-      <button class="btn" data-act="refresh" ${state.qLoading ? 'disabled' : ''}>${state.qLoading ? 'Actualizando…' : 'Actualizar'}</button></div>`;
+      <button class="btn" data-act="refresh" ${state.qLoading ? 'disabled' : ''}>${state.qLoading ? 'Actualizando…' : 'Actualizar'}</button></div>
+      <div class="seg" aria-label="Cómo pagás la cuota">
+        <span class="kicker" style="align-self:center;margin-right:4px">Pago la cuota con</span>
+        ${[['transferencia', 'Transferencia'], ['efectivo', 'Efectivo']].map(([k, l]) => `<button data-modo="${k}" class="${(Repo.settings().modoPago || C.modoPagoDefault) === k ? 'on' : ''}">${l}</button>`).join('')}
+      </div>`;
     if (!q) { el.innerHTML = head + `<div class="card"><div class="loading"></div></div>`; return; }
 
     const favs = q.favs;
@@ -285,7 +292,8 @@
       return `<li>
         <span class="rank ${idx === 0 && i.tipo !== 'alternativa' ? 'gold' : ''}">${idx + 1}</span>
         <div><div class="t">${esc(i.nombre)} ${favs.includes(i.key) ? '<span class="fav-star" title="Tu entidad">★</span>' : ''}</div>
-          <div class="s">${i.manual ? `Cargado por vos ${U.ago(i.time)}${i.viejo ? ' · <b style="color:var(--warn)">actualizalo</b>' : ''}` : esc(i.fuente)}${i.info ? ' · ' + esc(i.info) : ''}</div></div>
+          <div class="s">${i.manual ? `Cargado por vos ${U.ago(i.time)}${i.viejo ? ' · <b style="color:var(--warn)">actualizalo</b>' : ''}` : esc(i.fuente)}${i.info ? ' · ' + esc(i.info) : ''}
+          ${i.soloPropias && q.modo === 'transferencia' ? '<br><b style="color:var(--warn)">Envía dólares sólo a cuentas de MP o a bancos a tu nombre:</b> pasalos a tu banco antes de pagarle a la desarrolladora.' : ''}</div></div>
         <div class="r"><div class="num" style="font-size:18px">${U.tc(i.venta)}</div>
           <div class="s nowrap">${U.usd(cuota)} = ${U.ars(i.venta * cuota)}</div>
           ${diff ? `<div class="s nowrap" style="color:var(--warn)">+${U.ars(diff)}</div>` : ''}</div></li>`;
@@ -298,7 +306,7 @@
       ${q.errors?.length && !q.items.length ? `<p class="note">No se pudieron traer cotizaciones (${esc(q.errors.join(' · '))}). Revisá la conexión o publicá la app en Cloudflare Pages para usar el proxy incluido.</p>` : ''}
       ${q.stale ? `<p class="note">Sin conexión: mostrando las últimas cotizaciones guardadas (${U.ago(q.at)}).</p>` : ''}
       ${best ? `<div class="card hero" style="padding:18px">
-        <div class="kicker">Más barato entre bancos y billeteras · ${U.ago(q.at)}</div>
+        <div class="kicker">Más barato ${q.modo === 'transferencia' ? 'para pagar por transferencia' : 'entre bancos y billeteras'} · ${U.ago(q.at)}</div>
         <div class="best" style="margin-top:6px">
           <div class="name" style="color:#fff;font-size:22px">${esc(best.nombre)}</div>
           <div class="price" style="color:#f6d9a8">${U.tc(best.venta)}</div>
@@ -325,17 +333,77 @@
         ${f === 'casa' ? '<p class="note" style="margin-top:8px">Las casas de cambio venden billete en mostrador; muchas están en CABA o en otras provincias.</p>' : ''}
       </div>
 
+      ${alertCard(q)}
       <div class="card">
         <div class="card-head"><h3>Al comenzar el mes</h3></div>
         <p style="margin:0 0 8px">Para pagar el día 10, comprá entre el 1 y el 9 en la entidad que esté arriba en la lista. La app guarda el mejor valor de cada día que la abrís, así vas viendo cómo se mueve:</p>
         ${hist.length >= 2 ? sparkSvg(hist) : '<p class="note">Todavía no hay historial. Abrí la app algunos días y se arma solo.</p>'}
-        <p class="note" style="margin-top:10px">Si pagás en efectivo, contá el paso de sacar los dólares: en billeteras como Mercado Pago o Brubank primero hay que transferirlos a una cuenta en dólares de un banco con cajero o ventanilla. Un par de pesos de diferencia en la cotización no compensa un viaje extra.</p>
+        <p class="note" style="margin-top:10px">${q.modo === 'transferencia'
+          ? 'Pagás por transferencia: los precios de la lista son los del homebanking/app, que es lo que vas a pagar. El MEP entra en el ranking porque los dólares quedan en tu cuenta, pero puede tardar 1 día hábil y tener comisión. Antes de elegir, fijate que esa cuenta te deje transferir dólares a terceros.'
+          : 'Si pagás en efectivo, contá el paso de sacar los dólares: en billeteras como Mercado Pago o Brubank primero hay que transferirlos a una cuenta en dólares de un banco con cajero o ventanilla. Un par de pesos de diferencia no compensa un viaje extra.'}</p>
       </div>
       <p class="fine">Precio de venta al público informado por CriptoYa y DolarApi. Puede diferir unos pesos del que ves en el home banking. No es una recomendación financiera.</p>`;
   }
   $('#v-dolar').addEventListener('click', (e) => {
     const b = e.target.closest('[data-df]'); if (b) { state.dolarFiltro = b.dataset.df; render(); }
   });
+
+  function alertCard(q) {
+    const a = Repo.settings().alerta || {};
+    const al = q.alerta;
+    const sug = Quotes.sugerencias(q);
+    const estado = !al ? '<p class="muted" style="margin:0 0 10px">Elegí un precio y te aviso cuando alguna entidad llegue a ese valor o menos.</p>'
+      : al.hit ? `<p class="note" style="border-style:solid;border-color:var(--ok);margin:0 0 10px"><b>Llegó:</b> ${esc(al.hit.nombre)} está a ${U.tc(al.hit.venta)}.</p>`
+      : al.mejor ? `<p class="muted" style="margin:0 0 10px">Hoy el mejor ${al.soloMias ? 'de los tuyos ' : ''}es ${esc(al.mejor.nombre)} a ${U.tc(al.mejor.venta)}: faltan <b>${U.tc(al.falta)}</b> por dólar para tu objetivo.</p>` : '';
+    return `<div class="card">
+      <div class="card-head"><h3>🔔 Alerta de precio</h3>${al ? `<span class="badge ${al.hit ? 'ok' : 'muted'}">${al.hit ? 'Cumplida' : 'Esperando'}</span>` : ''}</div>
+      ${estado}
+      <form class="form" id="fAlerta">
+        <label>Avisame si el dólar está a (o menos de)<input name="precio" inputmode="decimal" placeholder="${esc(sug[0] ? sug[0].v : '')}" value="${esc(a.precio || '')}"></label>
+        ${sug.length ? `<div class="seg">${sug.map((x) => `<button type="button" data-sug="${x.v}">${esc(x.label)}: ${U.tc(x.v)}</button>`).join('')}</div>` : ''}
+        <label class="check"><input type="checkbox" name="soloMias" ${a.soloMias !== false ? 'checked' : ''}> Sólo en mis entidades</label>
+        <label class="check"><input type="checkbox" name="notif" ${a.notif ? 'checked' : ''}> Notificación en el celular o PC</label>
+        <div class="btn-row"><button class="btn primary">Guardar alerta</button>${a.precio ? '<button class="btn" type="button" data-act="alertaOff">Quitar</button>' : ''}</div>
+      </form>
+      <p class="fine">El aviso se revisa cada vez que abrís la app o tocás Actualizar. Sin servidor no puede avisarte con la app cerrada (eso llega con Supabase + Cloudflare).</p>
+    </div>`;
+  }
+  $('#v-dolar').addEventListener('click', async (e) => {
+    const m = e.target.closest('[data-modo]');
+    if (m) { await Repo.setSetting('modoPago', m.dataset.modo); if (Quotes.last) state.q = Quotes.view(Quotes.last); render(); return; }
+    const sg = e.target.closest('[data-sug]');
+    if (sg) { $('#fAlerta').precio.value = sg.dataset.sug; }
+  });
+  $('#v-dolar').addEventListener('submit', async (e) => {
+    if (e.target.id !== 'fAlerta') return;
+    e.preventDefault();
+    const f = e.target, precio = numIn(f.precio.value);
+    if (!(precio > 0)) { toast('Poné un precio válido'); return; }
+    let notif = f.notif.checked;
+    if (notif && 'Notification' in window && Notification.permission !== 'granted') {
+      try { notif = (await Notification.requestPermission()) === 'granted'; } catch (err) { notif = false; }
+      if (!notif) toast('El navegador no dio permiso para notificar: el aviso queda dentro de la app');
+    }
+    await Repo.setSetting('alerta', { precio, soloMias: f.soloMias.checked, notif, avisado: null });
+    if (Quotes.last) state.q = Quotes.view(Quotes.last);
+    render(); notifyAlert(); toast('Alerta guardada');
+  });
+
+  /* Notificación local (una vez por día como máximo) */
+  async function notifyAlert() {
+    const al = state.q?.alerta, a = Repo.settings().alerta;
+    if (!al?.hit || !a?.notif || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const hoy = U.iso(new Date());
+    if (a.avisado === hoy) return;
+    const title = `Dólar a ${U.tc(al.hit.venta)} en ${al.hit.nombre}`;
+    const body = `Llegó a tu objetivo de ${U.tc(al.precio)}. Abrí Mi Terreno para ver el ranking.`;
+    try {
+      const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+      if (reg) await reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'alerta-dolar' });
+      else new Notification(title, { body, icon: 'icons/icon-192.png' });
+      await Repo.setSetting('alerta', { ...a, avisado: hoy });
+    } catch (e) { console.warn('No se pudo notificar', e); }
+  }
 
   /* ---------------- TERRENOS ---------------- */
   function renderTerrenos() {
@@ -350,7 +418,7 @@
           <div class="bar"><i style="width:${(r.pct * 100).toFixed(1)}%"></i></div>
           <div class="stats" style="margin-top:12px">
             <div class="stat"><span>Cuotas</span><b>${r.pagadas}/${t.cuotasTotal}</b></div>
-            <div class="stat"><span>Cuota</span><b>${U.usd(t.cuotaMonto)}</b></div>
+            <div class="stat"><span>${r.cuotaVariable ? 'Próx. cuota' : 'Cuota'}</span><b>${U.usd(r.siguiente ? r.siguiente.monto : t.cuotaMonto)}</b></div>
             <div class="stat"><span>Pagado</span><b>${U.usd(r.pagado)}</b></div>
             <div class="stat hl"><span>Falta</span><b>${U.usd(r.restante)}</b></div>
           </div>
@@ -430,53 +498,94 @@
   }
   const quoteFor = (key) => state.q?.items.find((i) => i.key === key)?.venta || '';
 
+  /* Números escritos a mano: "1.450,50", "1450.5" o "160" */
+  const numIn = (v) => {
+    const r = String(v ?? '').trim().replace(/\s|\$|US/g, '');
+    if (!r) return null;
+    const n = parseFloat(r.includes(',') ? r.replace(/\./g, '').replace(',', '.') : r);
+    return Number.isFinite(n) ? n : NaN;
+  };
+
   function sheetPago(t, n, pago) {
     const editing = !!pago;
     const cron = Calc.cronograma(t);
     const c = cron[n - 1];
-    const ent = pago?.entidad ?? (state.q?.best?.key || '');
-    const p = pago || { nro: n, fecha: U.iso(new Date()), montoUSD: Math.max(0, t.cuotaMonto - (c?.pagadoUSD || 0)), tc: quoteFor(ent) || '', recibo: '', nota: '' };
-    openSheet(editing ? `Editar pago · cuota ${p.nro}` : `Registrar pago`, `
+    const ent = pago?.entidad ?? (state.q?.bestFav?.key || state.q?.best?.key || '');
+    const p = pago || { nro: n, fecha: U.iso(new Date()), montoUSD: c ? c.falta : t.cuotaMonto, recargoUSD: '', tc: quoteFor(ent) || '', recibo: '', nota: '' };
+    const maxCant = Calc.impagasDesde(t, n, 999).length || 1;
+    openSheet(editing ? `Editar pago · cuota ${p.nro}` : 'Registrar pago', `
       <form class="form" id="fPago">
         <div class="row2">
-          <label>Cuota<select name="nro">${cron.map((x) => `<option value="${x.n}" ${x.n === p.nro ? 'selected' : ''}>${x.n}/${t.cuotasTotal}${x.estado === 'pagada' && x.n !== p.nro ? ' ✓' : ''}</option>`).join('')}</select></label>
-          <label>Fecha de pago<input type="date" name="fecha" value="${esc(p.fecha)}" required></label>
+          <label>${editing ? 'Cuota' : 'Desde la cuota'}<select name="nro">${cron.map((x) => `<option value="${x.n}" ${x.n === p.nro ? 'selected' : ''}>${x.n}/${t.cuotasTotal}${x.estado === 'pagada' && x.n !== p.nro ? ' ✓' : ''}</option>`).join('')}</select></label>
+          ${editing ? `<label>Fecha de pago<input type="date" name="fecha" value="${esc(p.fecha)}" required></label>`
+            : `<label>Cantidad de cuotas<select name="cant">${Array.from({ length: Math.min(maxCant, 24) }, (_, i) => `<option value="${i + 1}">${i + 1}${i ? ' cuotas' : ' cuota'}</option>`).join('')}</select></label>`}
         </div>
+        ${editing ? '' : `<label>Fecha de pago<input type="date" name="fecha" value="${esc(p.fecha)}" required></label>`}
         <p class="hint" id="pVenc"></p>
         <div class="row2">
-          <label>Monto (US$)<input name="monto" inputmode="decimal" value="${esc(p.montoUSD)}" required></label>
-          <label>Dólar pagado ($)<input name="tc" inputmode="decimal" placeholder="Ej. 1450" value="${esc(p.tc ?? '')}"></label>
+          <label><span id="lMonto">Monto (US$)</span><input name="monto" inputmode="decimal" value="${esc(p.montoUSD)}" required></label>
+          <label>Dólar pagado ($)<input name="tc" inputmode="decimal" placeholder="Ej. ${esc(Math.round(quoteFor(ent) || 0) || '')}" value="${esc(p.tc ?? '')}"></label>
         </div>
+        <label>Recargo / interés por atraso (US$)<input name="recargo" inputmode="decimal" placeholder="0" value="${esc(p.recargoUSD || '')}">
+          <span class="hint">No descuenta del terreno: se suma aparte como recargo pagado.</span></label>
         <label>¿Dónde compraste los dólares?<select name="entidad">${entidadOptions(ent)}</select></label>
         <div class="row2">
           <label>N° de recibo<input name="recibo" placeholder="0001-000…" value="${esc(p.recibo || '')}"></label>
           <label>Nota<input name="nota" value="${esc(p.nota || '')}"></label>
         </div>
-        <p class="note" id="pArs">Cargá el dólar pagado para llevar la cuenta en pesos.</p>
+        <p class="note" id="pArs"></p>
         <p class="err" id="pErr"></p>
-        <button class="btn primary block" type="submit">${editing ? 'Guardar cambios' : 'Guardar pago'}</button>
+        <button class="btn primary block" type="submit" id="pOk">${editing ? 'Guardar cambios' : 'Guardar pago'}</button>
         ${editing ? '<button class="btn danger block" type="button" id="pDel">Borrar este pago</button>' : ''}
       </form>`, (b) => {
       const f = $('#fPago', b);
-      const upd = () => {
-        const nro = Number(f.nro.value), v = Calc.vencimiento(t, nro);
-        $('#pVenc', b).textContent = `Vencimiento de la cuota ${nro}: ${U.fmtDate(v)}`;
-        const m = parseFloat(String(f.monto.value).replace(',', '.')), tc = parseFloat(String(f.tc.value).replace(/\./g, '').replace(',', '.'));
-        $('#pArs', b).innerHTML = m && tc ? `Pagaste <b>${U.ars(m * tc)}</b> en pesos.` : 'Cargá el dólar pagado para llevar la cuenta en pesos.';
+      let lastAuto = String(p.montoUSD);
+      const sel = () => editing ? [cron[Number(f.nro.value) - 1]] : Calc.impagasDesde(t, Number(f.nro.value), Number(f.cant.value));
+      const upd = (ev) => {
+        const nro = Number(f.nro.value);
+        if (!editing && (ev?.target === f.nro || ev?.target === f.cant)) {
+          // cuotas máximas posibles desde la elegida
+          const max = Math.min(Calc.impagasDesde(t, nro, 999).length || 1, 24), cur = Math.min(Number(f.cant.value), max);
+          f.cant.innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}" ${i + 1 === cur ? 'selected' : ''}>${i + 1}${i ? ' cuotas' : ' cuota'}</option>`).join('');
+        }
+        const lista = sel();
+        const totalFalta = lista.reduce((s, x) => s + (x ? x.falta : 0), 0);
+        if (!editing && (String(f.monto.value) === lastAuto || ev?.target === f.nro || ev?.target === f.cant)) { f.monto.value = String(totalFalta); lastAuto = f.monto.value; }
+        const multi = !editing && lista.length > 1;
+        $('#lMonto', b).textContent = multi ? 'Total (US$)' : 'Monto (US$)';
+        f.monto.readOnly = multi;
+        const desc = multi ? `Cuotas ${lista[0].n} a ${lista[lista.length - 1].n} · vencen del ${U.fmtDate(lista[0].venc)} al ${U.fmtDate(lista[lista.length - 1].venc)}`
+          : `Vencimiento de la cuota ${nro}: ${U.fmtDate(Calc.vencimiento(t, nro))}`;
+        const atr = f.fecha.value ? Calc.atraso(t, nro, f.fecha.value) : 0;
+        $('#pVenc', b).innerHTML = esc(desc) + (atr ? ` · <b style="color:var(--warn)">${U.plural(atr, 'día')} de atraso</b>` : '');
+        const m = numIn(f.monto.value), tc = numIn(f.tc.value), rec = numIn(f.recargo.value) || 0;
+        $('#pArs', b).innerHTML = m && tc ? `Pagaste <b>${U.ars((m + rec) * tc)}</b> en pesos${rec ? ` (incluye ${U.usd(rec)} de recargo)` : ''}.` : 'Cargá el dólar pagado para llevar la cuenta en pesos.';
+        $('#pOk', b).textContent = editing ? 'Guardar cambios' : multi ? `Guardar ${lista.length} cuotas` : 'Guardar pago';
       };
       f.addEventListener('input', upd);
+      f.addEventListener('change', upd);
       f.entidad.addEventListener('change', () => { const v = quoteFor(f.entidad.value); if (v) { f.tc.value = v; upd(); } });
       upd();
       f.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const monto = parseFloat(String(f.monto.value).replace(',', '.'));
-        const tcRaw = String(f.tc.value).trim();
-        const tc = tcRaw ? parseFloat(tcRaw.includes(',') ? tcRaw.replace(/\./g, '').replace(',', '.') : tcRaw) : null;
-        if (!(monto > 0)) { $('#pErr', b).textContent = 'Poné un monto válido.'; return; }
-        if (tcRaw && !(tc > 0)) { $('#pErr', b).textContent = 'El dólar pagado no es un número válido.'; return; }
-        const data = { nro: Number(f.nro.value), fecha: f.fecha.value, montoUSD: monto, tc, entidad: f.entidad.value || null, recibo: f.recibo.value.trim(), nota: f.nota.value.trim(), historico: false };
-        if (editing) await Repo.updatePago(t.id, pago.id, data); else await Repo.addPago(t.id, data);
-        closeSheet(); render(); toast(editing ? 'Pago actualizado' : `Cuota ${data.nro} registrada`);
+        const err = $('#pErr', b);
+        const monto = numIn(f.monto.value), tc = numIn(f.tc.value), rec = numIn(f.recargo.value);
+        if (!(monto > 0)) { err.textContent = 'Poné un monto válido.'; return; }
+        if (Number.isNaN(tc) || (tc !== null && !(tc > 0))) { err.textContent = 'El dólar pagado no es un número válido.'; return; }
+        if (Number.isNaN(rec) || (rec !== null && rec < 0)) { err.textContent = 'El recargo no es un número válido.'; return; }
+        const base = { fecha: f.fecha.value, tc, entidad: f.entidad.value || null, recibo: f.recibo.value.trim(), nota: f.nota.value.trim(), historico: false };
+        if (editing) {
+          await Repo.updatePago(t.id, pago.id, { ...base, nro: Number(f.nro.value), montoUSD: monto, recargoUSD: rec || 0 });
+          closeSheet(); render(); toast('Pago actualizado'); return;
+        }
+        const lista = sel();
+        const pagos = lista.length > 1
+          ? lista.map((x, i) => ({ ...base, nro: x.n, montoUSD: x.falta, recargoUSD: i === 0 ? rec || 0 : 0, nota: base.nota || `Pago conjunto de ${lista.length} cuotas` }))
+          : [{ ...base, nro: Number(f.nro.value), montoUSD: monto, recargoUSD: rec || 0 }];
+        await Repo.addPagos(t.id, pagos);
+        closeSheet(); render();
+        toast(pagos.length > 1 ? `${pagos.length} cuotas registradas (${pagos[0].nro} a ${pagos[pagos.length - 1].nro})` : `Cuota ${pagos[0].nro} registrada`);
+        if (Repo.settings().dirty) setTimeout(() => toast('Acordate de hacer un backup'), 2800);
       });
       const del = $('#pDel', b);
       del && del.addEventListener('click', async () => {
@@ -488,11 +597,14 @@
   function sheetVerPago(t, n) {
     const c = Calc.cronograma(t)[n - 1];
     openSheet(`Cuota ${n}/${t.cuotasTotal}`, `
-      <p class="muted" style="margin-top:0">Vencimiento ${U.fmtDate(c.venc)}</p>
-      <ul class="list">${c.pagos.map((p) => `<li><span class="dot paid"></span>
-        <div><div class="t">${U.usd(p.montoUSD)} · ${U.fmtDate(U.parse(p.fecha))}</div>
-        <div class="s">${[p.recibo && 'Recibo ' + esc(p.recibo), p.tc && 'Dólar ' + U.tc(p.tc), p.tc && U.ars(p.tc * p.montoUSD), p.entidad && esc(C.entidades[p.entidad]?.nombre || (p.entidad === 'efectivo' ? 'Dólares propios' : p.entidad)), p.nota && esc(p.nota)].filter(Boolean).join(' · ') || 'Sin detalle'}</div></div>
-        <button class="btn" data-edit="${esc(p.id)}">Editar</button></li>`).join('')}</ul>
+      <p class="muted" style="margin-top:0">Vencimiento ${U.fmtDate(c.venc)} · ${U.usd(c.monto)}</p>
+      <ul class="list">${c.pagos.map((p) => {
+        const atr = Calc.atraso(t, p.nro, p.fecha);
+        return `<li><span class="dot paid"></span>
+        <div><div class="t">${U.usd(p.montoUSD)}${p.recargoUSD ? ` + ${U.usd(p.recargoUSD)} recargo` : ''} · ${U.fmtDate(U.parse(p.fecha))}</div>
+        <div class="s">${[atr && !p.historico && `${U.plural(atr, 'día')} de atraso`, p.recibo && 'Recibo ' + esc(p.recibo), p.tc && 'Dólar ' + U.tc(p.tc), p.tc && U.ars(p.tc * (p.montoUSD + (p.recargoUSD || 0))), p.entidad && esc(C.entidades[p.entidad]?.nombre || (p.entidad === 'efectivo' ? 'Dólares propios' : p.entidad)), p.nota && esc(p.nota)].filter(Boolean).join(' · ') || 'Sin detalle'}</div></div>
+        <button class="btn" data-edit="${esc(p.id)}">Editar</button></li>`;
+      }).join('')}</ul>
       ${c.pagos.some((p) => p.historico) ? '<p class="note">Esta cuota se cargó como pagada al iniciar la app. Editala si querés sumar el recibo o el dólar que pagaste.</p>' : ''}`, (b) => {
       b.addEventListener('click', (e) => {
         const x = e.target.closest('[data-edit]'); if (!x) return;
@@ -516,6 +628,11 @@
           <label>Cantidad de cuotas<input name="cuotas" inputmode="numeric" placeholder="57" value="${esc(d.cuotasTotal)}" required></label>
           <label>1er vencimiento<input type="date" name="inicio" value="${esc(d.primerVenc)}" required></label>
         </div>
+        <div class="tramos">
+          <div class="switch-row"><span class="kicker">¿La cuota cambia de valor?</span><button class="btn" type="button" id="tAdd" style="min-height:40px">+ Cambio de valor</button></div>
+          <div id="tList"></div>
+          <p class="hint" style="margin:0">Ej.: desde la cuota 30 pasa a US$ 180. Si el valor es fijo, dejalo vacío.</p>
+        </div>
         <details><summary class="hint" style="cursor:pointer;padding:6px 0">Más datos (opcional)</summary>
           <div class="form" style="margin-top:8px">
             <label>N° de operación<input name="operacion" value="${esc(d.operacion || '')}"></label>
@@ -528,11 +645,26 @@
         ${editing ? '' : '<p class="fine" style="text-align:center">Si sólo querés hacer la cuenta, no hace falta guardar.</p>'}
       </form>`, (b) => {
       const f = $('#fT', b);
+      const list = $('#tList', b);
+      const addRow = (tr = { desde: '', monto: '' }) => {
+        const row = document.createElement('div');
+        row.className = 'tramo';
+        row.innerHTML = `<label>Desde cuota<input data-k="desde" inputmode="numeric" value="${esc(tr.desde)}" placeholder="30"></label>
+          <label>Nuevo valor (US$)<input data-k="monto" inputmode="decimal" value="${esc(tr.monto)}" placeholder="180"></label>
+          <button class="icon-btn" type="button" aria-label="Quitar cambio" data-rm>✕</button>`;
+        list.appendChild(row);
+      };
+      (d.tramos || []).forEach(addRow);
+      $('#tAdd', b).addEventListener('click', () => { addRow(); upd(); });
+      list.addEventListener('click', (e) => { if (e.target.closest('[data-rm]')) { e.target.closest('.tramo').remove(); upd(); } });
+      const tramos = () => $$('.tramo', list).map((r) => ({ desde: parseInt($('[data-k=desde]', r).value, 10), monto: numIn($('[data-k=monto]', r).value) }))
+        .filter((x) => x.desde > 1 && x.monto > 0).sort((a, b) => a.desde - b.desde);
       const nums = () => ({
         anticipo: parseFloat(String(f.anticipo.value).replace(',', '.')) || 0,
         cuota: parseFloat(String(f.cuota.value).replace(',', '.')) || 0,
         cuotas: parseInt(f.cuotas.value, 10) || 0,
-        inicio: f.inicio.value
+        inicio: f.inicio.value,
+        tramos: tramos()
       });
       const upd = () => {
         const s = Calc.simular(nums());
@@ -540,7 +672,7 @@
         if (!s.cuotas || !s.cuota) { out.innerHTML = '<p class="note">Completá cuota y cantidad para ver meses, años y total.</p>'; return; }
         out.innerHTML = `
           <div class="sim-total"><span>Total a pagar</span><b>${U.usd(s.total)}</b>
-            <span>${s.anticipo ? U.usd(s.anticipo) + ' de entrega + ' : ''}${s.cuotas} × ${U.usd(s.cuota)} = ${U.usd(s.totalCuotas)}</span></div>
+            <span>${s.anticipo ? U.usd(s.anticipo) + ' de entrega + ' : ''}${s.variable ? `${s.cuotas} cuotas (valor variable)` : `${s.cuotas} × ${U.usd(s.cuota)}`} = ${U.usd(s.totalCuotas)}</span></div>
           <div class="stats">
             <div class="stat"><span>Meses</span><b>${s.meses}</b></div>
             <div class="stat"><span>Duración</span><b style="font-size:18px;white-space:normal">${s.duracion}</b></div>
@@ -557,7 +689,8 @@
         e.preventDefault();
         const n = nums();
         if (!(n.cuota > 0) || !(n.cuotas > 0) || !n.inicio) { $('#tErr', b).textContent = 'Completá valor de cuota, cantidad y primer vencimiento.'; return; }
-        const data = { nombre: f.nombre.value.trim() || `Terreno ${Repo.terrenos().length + 1}`, anticipo: n.anticipo, cuotaMonto: n.cuota, cuotasTotal: n.cuotas,
+        if (n.tramos.some((x) => x.desde > n.cuotas)) { $('#tErr', b).textContent = 'Un cambio de valor empieza después de la última cuota.'; return; }
+        const data = { nombre: f.nombre.value.trim() || `Terreno ${Repo.terrenos().length + 1}`, anticipo: n.anticipo, cuotaMonto: n.cuota, cuotasTotal: n.cuotas, tramos: n.tramos,
           primerVenc: n.inicio, operacion: f.operacion.value.trim(), desarrollador: f.desarrollador.value.trim(), ubicacion: f.ubicacion.value.trim() };
         if (editing) await Repo.updateTerreno(t.id, data); else await Repo.addTerreno(data);
         closeSheet(); toast(editing ? 'Terreno actualizado' : 'Terreno agregado'); go(editing ? state.view : 'inicio');
@@ -665,6 +798,7 @@
         break;
       case 'hideInstall': await Repo.setSetting('hideInstall', true); render(); break;
       case 'update': PWA.update(); break;
+      case 'alertaOff': await Repo.setSetting('alerta', null); if (Quotes.last) state.q = Quotes.view(Quotes.last); render(); toast('Alerta quitada'); break;
       case 'bioOn':
         try { await Bio.enable(); toast('Huella activada'); render(); }
         catch (e) { toast(Bio.errorText(e)); }
@@ -706,6 +840,7 @@
     catch (e) { console.warn(e); }
     state.qLoading = false;
     if (!$('#app').hidden) render();
+    notifyAlert();
     if (force && state.q?.items?.length) toast('Cotizaciones actualizadas');
   }
 

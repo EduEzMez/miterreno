@@ -30,12 +30,16 @@ App.config = {
   /* Tus entidades habituales (se marcan con ★ y se pueden cambiar en Backup → Preferencias) */
   favoritosDefault: ['icbc', 'brubank', 'bna', 'mercadopago'],
 
+  /* Cómo pagás la cuota: 'transferencia' (dólares en cuenta) o 'efectivo' (billete).
+     Con transferencia se suma el MEP al ranking, porque llega a tu cuenta en dólares. */
+  modoPagoDefault: 'transferencia',
+
   /* Catálogo de entidades. key = clave en CriptoYa. tipo: banco | billetera | casa | alternativa */
   entidades: {
     icbc:        { nombre: 'ICBC', tipo: 'banco' },
     brubank:     { nombre: 'Brubank', tipo: 'banco' },
     bna:         { nombre: 'Banco Nación', tipo: 'banco' },
-    mercadopago: { nombre: 'Mercado Pago', tipo: 'billetera', manual: true },
+    mercadopago: { nombre: 'Mercado Pago', tipo: 'billetera', manual: true, soloPropias: true },
     bapro:       { nombre: 'Banco Provincia', tipo: 'banco' },
     ciudad:      { nombre: 'Banco Ciudad', tipo: 'banco' },
     galicia:     { nombre: 'Galicia', tipo: 'banco' },
@@ -63,7 +67,7 @@ App.config = {
     plazacambio: { nombre: 'Plaza Cambio', tipo: 'casa' },
     triacambio:  { nombre: 'Tria Cambio', tipo: 'casa' },
     /* Alternativas (DolarApi) — no son "dólar billete en tu banco" */
-    'alt-mep':     { nombre: 'Dólar MEP', tipo: 'alternativa', info: 'Vía bonos en un broker o app. Liquidación y requisitos distintos.' },
+    'alt-mep':     { nombre: 'Dólar MEP', tipo: 'alternativa', info: 'Vía bonos desde el homebanking o un broker. Puede tardar 1 día hábil y tener comisión.' },
     'alt-cripto':  { nombre: 'Dólar cripto (USDT)', tipo: 'alternativa', info: 'Stablecoin, no dólar billete. Hay que pasarlo a dólares.' },
     'alt-blue':    { nombre: 'Dólar blue', tipo: 'alternativa', info: 'Mercado informal. Sólo como referencia.' },
     'alt-oficial': { nombre: 'Oficial (referencia BNA)', tipo: 'alternativa', info: 'Promedio de referencia.' }

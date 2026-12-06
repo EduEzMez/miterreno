@@ -4,9 +4,21 @@
    versión nueva renueva la caché y los teléfonos se actualizan.
    Regla: cada modificación sube el último número (0.0.1 → 0.0.2).
    ========================================================= */
-self.APP_VERSION = '0.0.1';
+self.APP_VERSION = '0.0.2';
 
 self.APP_CHANGELOG = [
+  {
+    v: '0.0.2',
+    fecha: '2026-12-06',
+    cambios: [
+      'Pagar varias cuotas juntas en un solo registro',
+      'Recargo / interés por atraso (aparte del valor del terreno) y aviso de días de atraso',
+      'Cuota variable: cambios de valor desde una cuota determinada',
+      'Alerta de precio del dólar con notificación',
+      'Modo de pago Transferencia / Efectivo: con transferencia se suma el MEP al ranking',
+      'Aviso de Mercado Pago: sólo transfiere dólares a cuentas propias'
+    ]
+  },
   {
     v: '0.0.1',
     fecha: '2026-12-06',

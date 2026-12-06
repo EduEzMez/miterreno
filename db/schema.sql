@@ -15,6 +15,7 @@ create table if not exists public.terrenos (
   cuota_monto   numeric(12,2) not null check (cuota_monto > 0),
   cuotas_total  int not null check (cuotas_total > 0),
   primer_venc   date not null,
+  tramos        jsonb not null default '[]'::jsonb,   -- cambios de valor: [{"desde":30,"monto":180}]
   created_at    timestamptz not null default now()
 );
 
@@ -25,6 +26,7 @@ create table if not exists public.pagos (
   nro         int not null check (nro > 0),
   fecha       date not null,
   monto_usd   numeric(12,2) not null check (monto_usd > 0),
+  recargo_usd numeric(12,2) not null default 0,   -- interés/recargo por atraso
   tc          numeric(12,2),             -- pesos pagados por cada dólar
   entidad     text,                      -- icbc, brubank, bna, mercadopago...
   recibo      text,
@@ -64,10 +66,9 @@ create policy "cotizaciones lectura" on public.cotizaciones for select using (tr
 -- Vista de resumen por terreno (útil para un dashboard o reportes)
 create or replace view public.resumen_terrenos with (security_invoker = on) as
 select t.id, t.nombre, t.cuotas_total, t.cuota_monto,
-       t.anticipo + t.cuotas_total * t.cuota_monto                       as total_usd,
+       t.anticipo + t.cuotas_total * t.cuota_monto                       as total_usd_sin_tramos,
        t.anticipo + coalesce(sum(p.monto_usd), 0)                         as pagado_usd,
-       t.anticipo + t.cuotas_total * t.cuota_monto
-         - t.anticipo - coalesce(sum(p.monto_usd), 0)                     as restante_usd,
+       coalesce(sum(p.recargo_usd), 0)                                    as recargos_usd,
        count(distinct p.nro)                                              as cuotas_pagadas,
        (t.primer_venc + make_interval(months => t.cuotas_total - 1))::date as ultima_cuota
 from public.terrenos t

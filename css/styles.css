@@ -208,3 +208,9 @@ table.mini th{font-size:12px;color:var(--muted);font-weight:700}
 .switch-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .cl{margin:0;padding-left:18px}
 .cl li{margin:2px 0}
+.tramos{display:grid;gap:8px;border:1px dashed var(--line);border-radius:14px;padding:10px 12px}
+.tramo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:end}
+.tramo label{font-size:13px}
+.alert-hit{display:grid;gap:4px;text-align:left;border:2px solid var(--ok);background:light-dark(#eef6ef,#16261b)}
+.alert-hit b{font-size:18px}
+.alert-hit span:last-child{font-size:14px;color:var(--muted)}

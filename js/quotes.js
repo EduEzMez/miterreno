@@ -106,14 +106,42 @@
 
     /* Devuelve la lista con manuales aplicados y rankings */
     view(src) {
+      const st = Repo.settings();
+      const modo = st.modoPago || C.modoPagoDefault;
       const items = applyManual((src.items || []).map((i) => ({ ...i }))).sort((a, b) => a.venta - b.venta);
-      const favs = Repo.settings().favoritos || [];
-      const compras = items.filter((i) => i.tipo === 'banco' || i.tipo === 'billetera');
+      for (const i of items) if (C.entidades[i.key]?.soloPropias) i.soloPropias = true;
+      const favs = st.favoritos || [];
+      // Con transferencia, el MEP es una opción real: los dólares quedan en tu cuenta y se pueden transferir
+      const compras = items.filter((i) => i.tipo === 'banco' || i.tipo === 'billetera' || (modo === 'transferencia' && i.key === 'alt-mep'));
       const best = compras[0] || null;
       const favItems = compras.filter((i) => favs.includes(i.key));
       const bestFav = favItems[0] || null;
       const worstFav = favItems[favItems.length - 1] || null;
-      return { ...src, items, compras, best, bestFav, worstFav, favs };
+      const alerta = this.checkAlert(compras, favs);
+      return { ...src, items, compras, best, bestFav, worstFav, favs, modo, alerta };
+    },
+
+    /* Alerta de precio: la entidad más barata (de las tuyas o de todas) que esté en o debajo del objetivo */
+    checkAlert(compras, favs) {
+      const a = Repo.settings().alerta;
+      if (!a || !(a.precio > 0)) return null;
+      const pool = a.soloMias ? compras.filter((i) => favs.includes(i.key)) : compras;
+      const hit = pool.find((i) => i.venta <= a.precio && !(i.manual && i.viejo)) || null;
+      const mejor = pool[0] || null;
+      return { precio: a.precio, hit, mejor, falta: mejor ? mejor.venta - a.precio : null, soloMias: !!a.soloMias };
+    },
+
+    /* Sugerencias para elegir el objetivo, desde el historial y el valor de hoy */
+    sugerencias(v) {
+      const base = v.bestFav || v.best;
+      if (!base) return [];
+      const hist = Repo.db.quoteHistory.slice(-30).map((h) => h.best.venta);
+      const out = [
+        { label: 'Hoy −1%', v: Math.floor(base.venta * 0.99) },
+        { label: 'Hoy −2%', v: Math.floor(base.venta * 0.98) }
+      ];
+      if (hist.length >= 5) out.push({ label: 'Mínimo 30 días', v: Math.floor(Math.min(...hist)) });
+      return out;
     },
 
     async snapshot(src) {

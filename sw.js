@@ -41,3 +41,13 @@ self.addEventListener('fetch', (e) => {
     return r;
   })));
 });
+
+/* Tocar la notificación abre (o enfoca) la app en la pestaña Dólar */
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) { if ('focus' in c) { c.navigate && c.navigate('index.html#dolar'); return c.focus(); } }
+    return self.clients.openWindow('index.html#dolar');
+  })());
+});
