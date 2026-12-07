@@ -55,7 +55,9 @@
     const manual = Repo.settings().manual || {};
     for (const [key, m] of Object.entries(manual)) {
       if (!m || !num(m.venta)) continue;
-      if (items.some((i) => i.key === key && !i.manual)) continue; // la fuente ya lo trae
+      const src = items.find((i) => i.key === key && !i.manual);
+      if (src && src.time && src.time > m.at) continue; // la fuente tiene un dato más nuevo que el tuyo
+      if (src) items.splice(items.indexOf(src), 1);      // tu valor corrige al de la fuente
       const meta = C.entidades[key] || { nombre: key, tipo: 'billetera' };
       const viejo = Date.now() - m.at > 20 * 3600 * 1000;
       items.push({ key, nombre: meta.nombre, tipo: meta.tipo, venta: Number(m.venta), time: m.at, manual: true, viejo, fuente: 'Cargado por vos' });
@@ -79,6 +81,27 @@
 
     const items = normBancos(bancos).concat(normDolares(dolares));
     return { at: Date.now(), items, errors };
+  }
+
+  /* Control de calidad: la fuente a veces trae valores viejos de alguna entidad
+     (ej. un banco que dejó de actualizarse). Se descartan del ranking:
+     - los que tienen más de C.quotes.maxAgeDays días
+     - los que se alejan más de C.quotes.maxDesvio de la mediana de los bancos actualizados */
+  function validar(items) {
+    const now = Date.now(), maxAge = C.quotes.maxAgeDays * 864e5;
+    for (const i of items) {
+      i.descartado = null;
+      if (i.manual) { if (i.viejo) i.descartado = 'Valor tuyo de hace más de 20 h'; continue; }
+      if (i.time && now - i.time > maxAge) i.descartado = `Sin actualizar desde ${U.fmtDate(new Date(i.time))}`;
+    }
+    const ref = items.filter((i) => i.tipo === 'banco' && !i.descartado && !i.manual).map((i) => i.venta).sort((a, b) => a - b);
+    if (ref.length < 3) return;
+    const med = ref[Math.floor(ref.length / 2)];
+    for (const i of items) {
+      if (i.descartado || i.manual || i.tipo === 'alternativa' || i.tipo === 'casa') continue;
+      const d = (i.venta - med) / med;
+      if (Math.abs(d) > C.quotes.maxDesvio) i.descartado = `Dato dudoso: ${d < 0 ? 'muy por debajo' : 'muy por encima'} del resto (${U.tc(med)})`;
+    }
   }
 
   const Quotes = {
@@ -110,15 +133,17 @@
       const modo = st.modoPago || C.modoPagoDefault;
       const items = applyManual((src.items || []).map((i) => ({ ...i }))).sort((a, b) => a.venta - b.venta);
       for (const i of items) if (C.entidades[i.key]?.soloPropias) i.soloPropias = true;
+      validar(items);
       const favs = st.favoritos || [];
       // Con transferencia, el MEP es una opción real: los dólares quedan en tu cuenta y se pueden transferir
-      const compras = items.filter((i) => i.tipo === 'banco' || i.tipo === 'billetera' || (modo === 'transferencia' && i.key === 'alt-mep'));
+      const compras = items.filter((i) => !i.descartado && (i.tipo === 'banco' || i.tipo === 'billetera' || (modo === 'transferencia' && i.key === 'alt-mep')));
+      const descartados = items.filter((i) => i.descartado);
       const best = compras[0] || null;
       const favItems = compras.filter((i) => favs.includes(i.key));
       const bestFav = favItems[0] || null;
       const worstFav = favItems[favItems.length - 1] || null;
       const alerta = this.checkAlert(compras, favs);
-      return { ...src, items, compras, best, bestFav, worstFav, favs, modo, alerta };
+      return { ...src, items, compras, descartados, best, bestFav, worstFav, favs, modo, alerta };
     },
 
     /* Alerta de precio: la entidad más barata (de las tuyas o de todas) que esté en o debajo del objetivo */

@@ -4,6 +4,11 @@ La versión se cambia en un solo lugar: `js/version.js` (`APP_VERSION` + entrada
 Cada modificación sube el último número: 0.0.1 → 0.0.2 → 0.0.3…
 Al publicar una versión nueva, la app instalada muestra "Hay una versión nueva disponible" y se actualiza con un toque.
 
+## v0.0.3 — 06/12/2026
+- Cotizaciones verificadas: se descartan datos viejos (más de 4 días) o muy alejados del resto de los bancos
+- Cada entidad muestra hace cuánto se actualizó su precio
+- Botón "Corregir valor" en cualquier entidad para cargar el precio que ves en tu banco
+
 ## v0.0.2 — 06/12/2026
 - Pagar varias cuotas juntas en un solo registro
 - Recargo / interés por atraso (aparte del valor del terreno) y aviso de días de atraso

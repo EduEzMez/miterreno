@@ -24,6 +24,8 @@ App.config = {
     bancos: 'https://criptoya.com/api/bancostodos',
     dolares: 'https://dolarapi.com/v1/dolares',
     cacheMinutes: 10,
+    maxAgeDays: 4,      // más viejo que esto no entra al ranking (cubre fines de semana largos)
+    maxDesvio: 0.03,    // ±3% de la mediana de los bancos = dato dudoso
     historyDays: 180
   },
 

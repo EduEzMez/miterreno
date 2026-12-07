@@ -214,3 +214,5 @@ table.mini th{font-size:12px;color:var(--muted);font-weight:700}
 .alert-hit{display:grid;gap:4px;text-align:left;border:2px solid var(--ok);background:light-dark(#eef6ef,#16261b)}
 .alert-hit b{font-size:18px}
 .alert-hit span:last-child{font-size:14px;color:var(--muted)}
+.list li.off .t,.list li.off .num{opacity:.55;text-decoration:line-through;text-decoration-thickness:1px}
+.mini-link{padding:4px 0;min-height:32px;font-size:13px}

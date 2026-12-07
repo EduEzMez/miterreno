@@ -4,9 +4,18 @@
    versión nueva renueva la caché y los teléfonos se actualizan.
    Regla: cada modificación sube el último número (0.0.1 → 0.0.2).
    ========================================================= */
-self.APP_VERSION = '0.0.2';
+self.APP_VERSION = '0.0.3';
 
 self.APP_CHANGELOG = [
+  {
+    v: '0.0.3',
+    fecha: '2026-12-06',
+    cambios: [
+      'Cotizaciones verificadas: se descartan datos viejos (más de 4 días) o muy alejados del resto de los bancos',
+      'Cada entidad muestra hace cuánto se actualizó su precio',
+      'Botón "Corregir valor" en cualquier entidad para cargar el precio que ves en tu banco'
+    ]
+  },
   {
     v: '0.0.2',
     fecha: '2026-12-06',

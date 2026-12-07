@@ -283,23 +283,29 @@
 
     const favs = q.favs;
     const f = state.dolarFiltro;
-    const pool = f === 'todos' ? q.compras : f === 'mios' ? q.compras.filter((i) => favs.includes(i.key)) : q.items.filter((i) => i.tipo === f);
+    const pool0 = f === 'todos' ? q.compras : f === 'mios' ? q.compras.filter((i) => favs.includes(i.key)) : q.items.filter((i) => i.tipo === f && !i.descartado);
+    const fuera = q.descartados.filter((i) => f === 'todos' ? (i.tipo === 'banco' || i.tipo === 'billetera') : f === 'mios' ? favs.includes(i.key) : i.tipo === f);
+    const pool = pool0.concat(fuera);
     const best = q.best;
     const mpMissing = !q.items.some((i) => i.key === 'mercadopago');
 
     const row = (i, idx) => {
-      const diff = best && i.tipo !== 'alternativa' ? (i.venta - best.venta) * cuota : null;
-      return `<li>
-        <span class="rank ${idx === 0 && i.tipo !== 'alternativa' ? 'gold' : ''}">${idx + 1}</span>
+      const out = !!i.descartado;
+      const diff = !out && best && i.tipo !== 'alternativa' ? (i.venta - best.venta) * cuota : null;
+      const cuando = i.manual ? `Cargado por vos ${U.ago(i.time)}` : `${esc(i.fuente)}${i.time ? ' · ' + U.ago(i.time) : ''}`;
+      return `<li class="${out ? 'off' : ''}">
+        <span class="rank ${!out && idx === 0 && i.tipo !== 'alternativa' ? 'gold' : ''}">${out ? '—' : idx + 1}</span>
         <div><div class="t">${esc(i.nombre)} ${favs.includes(i.key) ? '<span class="fav-star" title="Tu entidad">★</span>' : ''}</div>
-          <div class="s">${i.manual ? `Cargado por vos ${U.ago(i.time)}${i.viejo ? ' · <b style="color:var(--warn)">actualizalo</b>' : ''}` : esc(i.fuente)}${i.info ? ' · ' + esc(i.info) : ''}
-          ${i.soloPropias && q.modo === 'transferencia' ? '<br><b style="color:var(--warn)">Envía dólares sólo a cuentas de MP o a bancos a tu nombre:</b> pasalos a tu banco antes de pagarle a la desarrolladora.' : ''}</div></div>
+          <div class="s">${cuando}${i.info ? ' · ' + esc(i.info) : ''}
+          ${out ? `<br><b style="color:var(--warn)">${esc(i.descartado)}.</b> No se usa en el ranking.` : ''}
+          ${i.soloPropias && q.modo === 'transferencia' ? '<br><b style="color:var(--warn)">Envía dólares sólo a cuentas de MP o a bancos a tu nombre:</b> pasalos a tu banco antes de pagarle a la desarrolladora.' : ''}
+          ${i.tipo !== 'alternativa' ? `<br><button class="link mini-link" data-act="manual" data-key="${esc(i.key)}">${i.manual ? 'Actualizar mi valor' : 'Corregir valor'}</button>` : ''}</div></div>
         <div class="r"><div class="num" style="font-size:18px">${U.tc(i.venta)}</div>
-          <div class="s nowrap">${U.usd(cuota)} = ${U.ars(i.venta * cuota)}</div>
+          ${out ? '' : `<div class="s nowrap">${U.usd(cuota)} = ${U.ars(i.venta * cuota)}</div>`}
           ${diff ? `<div class="s nowrap" style="color:var(--warn)">+${U.ars(diff)}</div>` : ''}</div></li>`;
     };
 
-    const favRows = q.compras.filter((i) => favs.includes(i.key));
+    const favRows = q.compras.filter((i) => favs.includes(i.key)).concat(q.descartados.filter((i) => favs.includes(i.key)));
     const hist = Repo.db.quoteHistory.slice(-60);
 
     el.innerHTML = `${head}
@@ -699,12 +705,12 @@
   }
 
   function sheetManual(key) {
-    const m = C.entidades[key];
+    const m = C.entidades[key] || { nombre: key };
     const cur = Repo.settings().manual?.[key];
     openSheet(`Dólar en ${m.nombre}`, `
       <form class="form" id="fM">
         <label>Precio de venta (lo que pagás por US$ 1)<input name="v" inputmode="decimal" placeholder="Ej. 1455,50" value="${cur ? esc(cur.venta) : ''}" required></label>
-        <p class="hint">Abrí ${esc(m.nombre)} → Dólares → Comprar y copiá el valor.</p>
+        <p class="hint">Abrí la app o el homebanking de ${esc(m.nombre)}, entrá a comprar dólares y copiá el precio de venta. Tu valor reemplaza al de la fuente hasta que llegue uno más nuevo.</p>
         <button class="btn primary block">Guardar</button>
         ${cur ? '<button class="btn danger block" type="button" id="mDel">Quitar valor</button>' : ''}
       </form>`, (b) => {
